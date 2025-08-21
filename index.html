@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Expense Tracker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f3f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 30px 15px;
+    }
+    .container {
+      max-width: 500px;
+      width: 100%;
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #333;
+    }
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .summary div {
+      flex: 1;
+    }
+    .summary h3 {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .summary p {
+      font-size: 18px;
+      font-weight: bold;
+    }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+      width: 100%;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 20px;
+    }
+    li {
+      background: #f1f1f1;
+      padding: 10px;
+      margin-bottom: 10px;
+      border-left: 6px solid;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-radius: 4px;
+    }
+    li.income { border-color: #28a745; }
+    li.expense { border-color: #dc3545; }
+    li button {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    canvas {
+      max-width: 100%;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📌 Expense Tracker</h1>
+
+    <div class="summary">
+      <div>
+        <h3>💼 Balance</h3>
+        <p id="balance">$0.00</p>
+      </div>
+      <div>
+        <h3>💰 Income</h3>
+        <p id="income">$0.00</p>
+      </div>
+      <div>
+        <h3>💸 Expenses</h3>
+        <p id="expenses">$0.00</p>
+      </div>
+    </div>
+
+    <form id="form">
+      <input type="text" id="desc" placeholder="Description" required />
+      <input type="number" id="amount" placeholder="Amount" required />
+      <select id="type">
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <button type="submit">Add</button>
+    </form>
+
+    <ul id="transactions"></ul>
+
+    <canvas id="chart"></canvas>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const form = document.getElementById('form');
+    const desc = document.getElementById('desc');
+    const amount = document.getElementById('amount');
+    const type = document.getElementById('type');
+    const incomeEl = document.getElementById('income');
+    const expensesEl = document.getElementById('expenses');
+    const balanceEl = document.getElementById('balance');
+    const transactionsEl = document.getElementById('transactions');
+    const chartEl = document.getElementById('chart').getContext('2d');
+
+    let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+
+    const chart = new Chart(chartEl, {
+      type: 'doughnut',
+      data: {
+        labels: ['Income', 'Expenses'],
+        datasets: [{
+          data: [0, 0],
+          backgroundColor: ['#28a745', '#dc3545'],
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            position: 'bottom'
+          }
+        }
+      }
+    });
+
+    function updateChart(income, expenses) {
+      chart.data.datasets[0].data = [income, expenses];
+      chart.update();
+    }
+
+    function updateUI() {
+      transactionsEl.innerHTML = '';
+      let income = 0, expenses = 0;
+
+      transactions.forEach((t, index) => {
+        const li = document.createElement('li');
+        li.className = t.type;
+        li.innerHTML = `
+          <span>${t.desc} - $${t.amount.toFixed(2)}</span>
+          <button onclick="deleteTransaction(${index})">×</button>
+        `;
+        transactionsEl.appendChild(li);
+
+        if (t.type === 'income') {
+          income += t.amount;
+        } else {
+          expenses += t.amount;
+        }
+      });
+
+      const balance = income - expenses;
+
+      incomeEl.textContent = `$${income.toFixed(2)}`;
+      expensesEl.textContent = `$${expenses.toFixed(2)}`;
+      balanceEl.textContent = `$${balance.toFixed(2)}`;
+
+      updateChart(income, expenses);
+      localStorage.setItem('transactions', JSON.stringify(transactions));
+    }
+
+    function deleteTransaction(index) {
+      transactions.splice(index, 1);
+      updateUI();
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = {
+        desc: desc.value,
+        amount: parseFloat(amount.value),
+        type: type.value
+      };
+      transactions.push(t);
+      form.reset();
+      updateUI();
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
